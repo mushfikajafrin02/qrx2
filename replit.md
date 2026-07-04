@@ -5,12 +5,12 @@ A medical prescription management platform for doctors, assistants, and admins. 
 ## Run & Operate
 
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
-- `pnpm --filter @workspace/rxmanager run dev` — run the frontend (port 25108)
+- `pnpm --filter @workspace/rxmanager run dev` — run the frontend (port 3000)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string; `SESSION_SECRET` — HMAC signing key
+- Required env: `DATABASE_URL` — auto-provisioned by Replit PostgreSQL; `SESSION_SECRET` — already set as a Replit Secret
 
 ## Stack
 

@@ -1,0 +1,101 @@
+QRX USER DASHBOARD UPDATE ONLY
+Do not rebuild the project.
+Do not redesign the website.
+Do not modify any existing working modules.
+Only implement the following user dashboard improvements.
+1. User Dashboard
+•	Add "My Dashboard" menu inside the logged-in user dropdown menu.
+•	Redirect users to their personal dashboard after clicking "My Dashboard".
+User Dashboard should include:
+•	Dashboard Overview
+•	My Profile
+•	Edit Profile
+•	My Appointments
+•	Appointment History
+•	My Prescriptions
+•	Prescription Downloads
+•	Medical Reports
+•	My Orders
+•	Shipping Address
+•	Saved Addresses
+•	Wishlist
+•	Notifications
+•	Change Password
+•	Logout
+Dashboard cards should display:
+•	Total Appointments
+•	Upcoming Appointments
+•	Total Orders
+•	Pending Orders
+•	Prescription Count
+________________________________________
+2. Auto-fill Appointment Form
+When a logged-in user books a doctor appointment:
+Automatically populate available profile information into the appointment form.
+Auto-fill:
+•	Full Name
+•	Gender
+•	Date of Birth / Age
+•	Mobile Number
+•	Email
+•	Country
+•	Division / State
+•	District
+•	Area / Address
+Users can edit the information before submitting if necessary.
+Do not ask users to enter the same information repeatedly.
+________________________________________
+3. Shipping Address Auto-fill
+When a logged-in user purchases any product from the shop:
+Automatically populate shipping information from the user's saved profile.
+Auto-fill:
+•	Recipient Name
+•	Mobile Number
+•	Alternate Phone
+•	Country
+•	Division / State
+•	District
+•	Upazila / City
+•	Postal Code
+•	Full Address
+Allow users to:
+•	Edit current shipping address
+•	Save as default shipping address
+•	Add multiple shipping addresses
+•	Select any saved address during checkout
+________________________________________
+4. User Profile Improvements
+Add profile fields:
+•	Profile Picture
+•	Blood Group
+•	Emergency Contact
+•	Nationality
+•	Preferred Language
+Allow users to update profile anytime.
+________________________________________
+5. Notification Center
+Add notification center inside User Dashboard.
+Show notifications for:
+•	Appointment Confirmation
+•	Appointment Cancellation
+•	Doctor Vacation Notice
+•	Order Status Update
+•	Prescription Ready
+•	System Announcements
+Display unread notification count beside the notification icon.
+________________________________________
+6. Dashboard Navigation
+Desktop:
+•	Left sidebar navigation.
+Mobile:
+•	Collapsible menu.
+Dashboard must be fully responsive.
+________________________________________
+Important:
+Only implement these improvements.
+Do not modify existing appointment, shop, doctor, or admin functionalities except where required to support these new user dashboard features.
+After completion provide:
+•	Changed files
+•	New database fields (if added)
+•	Short implementation summary
+

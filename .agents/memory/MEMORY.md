@@ -1,0 +1,3 @@
+- [Subscription Billing Design](subscription-billing-design.md) — monthly fee, autoApprove, months column; BMDC-tier vs admin-setting rate are intentionally separate.
+- [AdSense Slot Design](adsense-slot-design.md) — adsense_slots table, 7 fixed positions, bulk-upsert seed at module load, raw HTML injection via dangerouslySetInnerHTML (admin-trust model).
+- [Tools Module Design](tools-module-design.md) — DB schema + API + custom hooks (no codegen); JSZip for zip export/import; sandbox via srcdoc without allow-same-origin.

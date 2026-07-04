@@ -1,0 +1,280 @@
+QRX NEW MODULE ONLY
+
+Do NOT rebuild the project.
+Do NOT redesign the project.
+Do NOT inspect working modules.
+Do NOT modify any existing feature.
+
+Only create a completely new module named:
+
+QRX TOOLS MANAGEMENT
+
+==========================
+MASTER ADMIN PANEL
+==========================
+
+Create a new menu:
+
+Tools Management
+
+This module must be completely independent.
+
+Master Admin can:
+
+• Create Tool
+• Edit Tool
+• Delete Tool
+• Duplicate Tool
+• Publish / Unpublish
+• Search Tool
+• Preview Tool
+• Import Tool
+• Export Tool
+
+==========================
+SUPPORTED TOOL TYPES
+==========================
+
+Support unlimited custom tools including:
+
+• Medical Calculator
+• HTML Tool
+• CSS Tool
+• JavaScript Tool
+• Medical Widget
+• Interactive Medical Form
+• Mini Medical Web App
+
+The architecture must support adding future tool types without database redesign.
+
+==========================
+TOOL INFORMATION
+==========================
+
+Fields:
+
+Tool Name
+
+Tool Slug
+
+Department
+
+Category
+
+Short Description
+
+Featured Image
+
+Icon
+
+Status
+
+Version
+
+Created Date
+
+Updated Date
+
+==========================
+CODE EDITOR
+==========================
+
+Create separate editors for:
+
+HTML
+
+CSS
+
+JavaScript
+
+Use syntax highlighting editor.
+
+==========================
+SAFE EXECUTION
+==========================
+
+Never execute custom code directly inside the main application.
+
+Every published tool must execute inside an isolated sandbox (iframe or equivalent secure execution).
+
+A broken tool must never break QRX.
+
+==========================
+LIVE PREVIEW
+==========================
+
+Admin can preview the tool before publishing.
+
+==========================
+IMPORT TOOL PACKAGE
+==========================
+
+Create "Import Tool Package".
+
+Supported:
+
+HTML
+
+ZIP
+
+JSON Package
+
+Imported package automatically creates:
+
+Tool
+
+HTML
+
+CSS
+
+JavaScript
+
+Metadata
+
+No manual copy/paste required.
+
+==========================
+EXPORT TOOL
+==========================
+
+Allow exporting one tool as:
+
+ZIP Package
+
+JSON Package
+
+HTML Package
+
+==========================
+TOOL CATEGORY
+==========================
+
+Create category management.
+
+Default:
+
+Calculator
+
+Drug
+
+Clinical Score
+
+Emergency
+
+Reference
+
+Custom
+
+==========================
+DEPARTMENT
+==========================
+
+Assign tool to:
+
+All Doctors
+
+or selected departments.
+
+==========================
+SEARCH
+==========================
+
+Search by:
+
+Tool Name
+
+Category
+
+Department
+
+Keyword
+
+==========================
+DOCTOR PANEL
+==========================
+
+Create new menu:
+
+Tools
+
+Inside Doctor Dashboard.
+
+Doctor can:
+
+Search
+
+Open Tool
+
+Favorite Tool
+
+Remove Favorite
+
+Recently Used
+
+Filter by Category
+
+Filter by Department
+
+==========================
+FAVORITES
+==========================
+
+Each doctor has personal Favorite Tools.
+
+==========================
+RECENTLY USED
+==========================
+
+Store recently used tools.
+
+==========================
+RESPONSIVE
+==========================
+
+Desktop
+
+Tablet
+
+Mobile
+
+==========================
+URL STRUCTURE
+==========================
+
+Each tool gets its own page.
+
+Example:
+
+/doctor/tools/bmi-calculator
+
+==========================
+DATABASE
+==========================
+
+Create ONLY new database tables required for this module.
+
+Do NOT modify existing QRX tables unless absolutely necessary.
+
+==========================
+FUTURE READY
+==========================
+
+Design this module as a reusable platform.
+
+In the future Master Admin should be able to publish unlimited calculators and HTML mini applications without any programming changes.
+
+==========================
+IMPORTANT
+==========================
+
+This is ONLY a new module.
+
+Do NOT inspect existing QRX modules.
+
+Do NOT rebuild the website.
+
+Do NOT modify existing Doctor, Patient, Prescription, Queue, Chat, Blog, Shop, Subscription or Admin features.
+
+Only integrate a new "Tools" menu into existing navigation.
+
+Return only the changed files after implementation.

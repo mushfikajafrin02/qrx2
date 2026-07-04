@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "wouter";
-import { useRegisterDoctor, useListDepartments, useListSpecialties, useListLocations } from "@workspace/api-client-react";
+import { useRegisterDoctor, useListDepartments, useListSpecialties, useListLocations, useListCountries, useListCities } from "@workspace/api-client-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -30,6 +30,7 @@ export default function DoctorRegisterPage() {
   const { data: departments } = useListDepartments();
   const { data: specialties } = useListSpecialties({ departmentId: undefined });
   const { data: locations } = useListLocations();
+  const { data: countries } = useListCountries();
   const [success, setSuccess] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [selectedMonths, setSelectedMonths] = useState(1);
@@ -37,9 +38,14 @@ export default function DoctorRegisterPage() {
   const [form, setForm] = useState({
     name: "", email: "", password: "", phone: "", degree: "",
     departmentId: "", specialtyId: "", locationId: "",
+    countryId: "", cityId: "",
     chamberAddress: "", visitingTime: "", consultationFee: "",
     bmdcNumber: "", bmdcValidityYears: "", about: "", education: "",
   });
+
+  const { data: cities } = useListCities(
+    form.countryId ? { countryId: Number(form.countryId) } : {},
+  );
 
   const specialtiesArr = Array.isArray(specialties) ? specialties : [];
   const [filteredSpecialties, setFilteredSpecialties] = useState(specialtiesArr);
@@ -75,6 +81,8 @@ export default function DoctorRegisterPage() {
           departmentId: form.departmentId ? Number(form.departmentId) : undefined,
           specialtyId: form.specialtyId ? Number(form.specialtyId) : undefined,
           locationId: form.locationId ? Number(form.locationId) : undefined,
+          countryId: form.countryId ? Number(form.countryId) : undefined,
+          cityId: form.cityId ? Number(form.cityId) : undefined,
           chamberAddress: form.chamberAddress,
           visitingTime: form.visitingTime,
           consultationFee: form.consultationFee ? Number(form.consultationFee) : undefined,
@@ -239,7 +247,42 @@ export default function DoctorRegisterPage() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Location</Label>
+                  <Label>Country</Label>
+                  <Select
+                    value={form.countryId}
+                    onValueChange={v => setForm(f => ({ ...f, countryId: v, cityId: "" }))}
+                  >
+                    <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
+                    <SelectContent>
+                      {(Array.isArray(countries) ? countries : []).map(c => (
+                        <SelectItem key={c.id} value={String(c.id)}>
+                          {c.flag ? `${c.flag} ` : ""}{c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>City</Label>
+                  <Select
+                    value={form.cityId}
+                    onValueChange={v => setForm(f => ({ ...f, cityId: v }))}
+                    disabled={!form.countryId}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={form.countryId ? "Select city" : "Select country first"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(Array.isArray(cities) ? cities : []).map(c => (
+                        <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Location / Area</Label>
                   <Select value={form.locationId} onValueChange={v => setForm(f => ({ ...f, locationId: v }))}>
                     <SelectTrigger><SelectValue placeholder="Select location" /></SelectTrigger>
                     <SelectContent>

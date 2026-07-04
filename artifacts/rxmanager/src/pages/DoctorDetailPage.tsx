@@ -82,7 +82,7 @@ export default function DoctorDetailPage() {
 
   const today = new Date().toISOString().split("T")[0];
   const now = new Date();
-  const activeNotices = (notices ?? []).filter(n => {
+  const activeNotices = (Array.isArray(notices) ? notices : []).filter(n => {
     if (!n.isActive) return false;
     if (!n.fromDate && !n.toDate) return true;
     const start = n.fromDate ? new Date(`${n.fromDate}T${n.fromTime || "00:00"}`) : null;

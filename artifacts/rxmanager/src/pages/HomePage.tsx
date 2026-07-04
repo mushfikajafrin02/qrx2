@@ -92,9 +92,44 @@ export default function HomePage() {
   };
 
   const deptIcons: Record<string, string> = {
-    Medicine: "🩺", Cardiology: "❤️", Neurology: "🧠", Dermatology: "🔬",
-    Gynecology: "👶", Pediatrics: "🍼", Orthopedics: "🦴", ENT: "👂",
-    Eye: "👁️", Dental: "🦷", Surgery: "⚕️", Psychiatry: "💭",
+    // Core departments
+    "Medicine": "💊",
+    "Surgery": "🏥",
+    "Cardiology": "🫀",
+    "Orthopedics": "🦴",
+    "Gynecology & Obstetrics": "🤰",
+    "Gynecology": "🤰",
+    "Obstetrics": "🤰",
+    "Pediatrics": "👶",
+    "Neurology": "🧠",
+    "Dermatology": "🔬",
+    "Ophthalmology": "👁️",
+    "ENT": "👂",
+    "Psychiatry": "🧩",
+    "Urology": "💧",
+    "Endocrinology": "🧬",
+    "Gastroenterology": "🧪",
+    "Pulmonology": "🫁",
+    "Nephrology": "🩻",
+    "Oncology": "🎗️",
+    "Rheumatology": "💪",
+    "Dentistry": "🦷",
+    "Radiology": "📡",
+    // Aliases
+    "Eye": "👁️",
+    "Dental": "🦷",
+    "Lung": "🫁",
+    "Kidney": "🩻",
+    "Skin": "🔬",
+    "Bone": "🦴",
+    "Heart": "🫀",
+    "Brain": "🧠",
+    "Cancer": "🎗️",
+    "Mental Health": "🧩",
+    "Child Health": "👶",
+    "Women Health": "🤰",
+    "Ear Nose Throat": "👂",
+    "General Medicine": "💊",
   };
 
   const detectedCountryName = geoData?.detected ? geoData.countryName : null;

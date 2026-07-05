@@ -24,6 +24,12 @@ export const paymentGatewaysTable = pgTable("payment_gateways", {
   successUrl: text("success_url"),
   failedUrl: text("failed_url"),
   callbackUrl: text("callback_url"),
+  // Bangla QR-specific config (only used when gateway = "bangla_qr")
+  qrImageUrl: text("qr_image_url"),         // object storage path for the scannable QR image
+  merchantName: text("merchant_name"),       // displayed under the QR at checkout
+  paymentInstructions: text("payment_instructions"), // short guide shown at checkout
+  successMessage: text("success_message"),   // shown after payment confirmed
+  failureMessage: text("failure_message"),   // shown on failure / timeout
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow()

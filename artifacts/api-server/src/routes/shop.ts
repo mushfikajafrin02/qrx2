@@ -81,14 +81,13 @@ router.get("/shop/products/:id", async (req, res): Promise<void> => {
 // PUT /shop/products/:id (admin)
 router.put("/shop/products/:id", adminMiddleware, async (req, res): Promise<void> => {
   try {
-    const id = parseInt(req.params.id);
     const data = req.body;
     const [product] = await db.update(shopProductsTable).set({
       name: data.name, description: data.description, price: data.price,
       originalPrice: data.originalPrice, category: data.category,
       imageUrl: data.imageUrl, stockQty: data.stockQty, isActive: data.isActive,
       isFeatured: data.isFeatured, tags: data.tags,
-    }).where(eq(shopProductsTable.id, id)).returning();
+    }).where(eq(shopProductsTable.id, parseInt(req.params.id))).returning();
     if (!product) { res.status(404).json({ error: "Not found" }); return; }
     res.json(product);
   } catch (err) {
@@ -111,15 +110,14 @@ router.delete("/shop/products/:id", adminMiddleware, async (req, res): Promise<v
 // GET /shop/cart
 router.get("/shop/cart", authMiddleware, async (req: any, res): Promise<void> => {
   try {
-    const cartRows = await db.select().from(shopCartTable)
-      .where(eq(shopCartTable.userId, req.userId));
-    const items = await Promise.all(cartRows.map(async (row) => {
-      const [product] = await db.select().from(shopProductsTable).where(eq(shopProductsTable.id, row.productId));
-      return { id: row.id, productId: row.productId, quantity: row.quantity, product };
+    const items = await db.select().from(shopCartTable).where(eq(shopCartTable.userId, req.userId));
+    const itemsWithProducts = await Promise.all(items.map(async (item) => {
+      const [product] = await db.select().from(shopProductsTable).where(eq(shopProductsTable.id, item.productId));
+      return { ...item, product };
     }));
-    res.json(items);
+    res.json(itemsWithProducts);
   } catch (err) {
-    logger.error({ err }, "getMyCart error");
+    logger.error({ err }, "getCart error");
     res.status(500).json({ error: "Server error" });
   }
 });
@@ -130,17 +128,15 @@ router.post("/shop/cart", authMiddleware, async (req: any, res): Promise<void> =
     const { productId, quantity = 1 } = req.body;
     const existing = await db.select().from(shopCartTable)
       .where(and(eq(shopCartTable.userId, req.userId), eq(shopCartTable.productId, productId)));
-    let cartRow;
     if (existing.length > 0) {
-      [cartRow] = await db.update(shopCartTable)
-        .set({ quantity: existing[0].quantity + (parseInt(quantity) || 1) })
+      const [updated] = await db.update(shopCartTable)
+        .set({ quantity: existing[0].quantity + quantity })
         .where(eq(shopCartTable.id, existing[0].id)).returning();
+      res.json(updated);
     } else {
-      [cartRow] = await db.insert(shopCartTable)
-        .values({ userId: req.userId, productId, quantity: parseInt(quantity) || 1 }).returning();
+      const [item] = await db.insert(shopCartTable).values({ userId: req.userId, productId, quantity }).returning();
+      res.status(201).json(item);
     }
-    const [product] = await db.select().from(shopProductsTable).where(eq(shopProductsTable.id, productId));
-    res.status(201).json({ id: cartRow.id, productId: cartRow.productId, quantity: cartRow.quantity, product });
   } catch (err) {
     logger.error({ err }, "addToCart error");
     res.status(500).json({ error: "Server error" });
@@ -151,26 +147,12 @@ router.post("/shop/cart", authMiddleware, async (req: any, res): Promise<void> =
 router.put("/shop/cart/:id", authMiddleware, async (req: any, res): Promise<void> => {
   try {
     const { quantity } = req.body;
-    const [cartRow] = await db.update(shopCartTable)
-      .set({ quantity: parseInt(quantity) || 1 })
-      .where(and(eq(shopCartTable.id, parseInt(req.params.id)), eq(shopCartTable.userId, req.userId)))
-      .returning();
-    if (!cartRow) { res.status(404).json({ error: "Not found" }); return; }
-    const [product] = await db.select().from(shopProductsTable).where(eq(shopProductsTable.id, cartRow.productId));
-    res.json({ id: cartRow.id, productId: cartRow.productId, quantity: cartRow.quantity, product });
+    const [item] = await db.update(shopCartTable).set({ quantity })
+      .where(and(eq(shopCartTable.id, parseInt(req.params.id)), eq(shopCartTable.userId, req.userId))).returning();
+    if (!item) { res.status(404).json({ error: "Not found" }); return; }
+    res.json(item);
   } catch (err) {
     logger.error({ err }, "updateCartItem error");
-    res.status(500).json({ error: "Server error" });
-  }
-});
-
-// DELETE /shop/cart/clear  — must be before /:id to avoid "clear" being treated as an id
-router.delete("/shop/cart/clear", authMiddleware, async (req: any, res): Promise<void> => {
-  try {
-    await db.delete(shopCartTable).where(eq(shopCartTable.userId, req.userId));
-    res.json({ message: "Cart cleared" });
-  } catch (err) {
-    logger.error({ err }, "clearCart error");
     res.status(500).json({ error: "Server error" });
   }
 });
@@ -194,8 +176,7 @@ router.get("/shop/orders", authMiddleware, async (req: any, res): Promise<void> 
       .where(eq(shopOrdersTable.userId, req.userId))
       .orderBy(sql`${shopOrdersTable.createdAt} desc`);
     const ordersWithItems = await Promise.all(orders.map(async (order) => {
-      const items = await db.select().from(shopOrderItemsTable)
-        .where(eq(shopOrderItemsTable.orderId, order.id));
+      const items = await db.select().from(shopOrderItemsTable).where(eq(shopOrderItemsTable.orderId, order.id));
       const itemsWithProducts = await Promise.all(items.map(async (item) => {
         const [product] = await db.select().from(shopProductsTable).where(eq(shopProductsTable.id, item.productId));
         return { ...item, product };
@@ -282,6 +263,43 @@ router.get("/shop/orders/:id", authMiddleware, async (req: any, res): Promise<vo
     res.json({ ...order, items: itemsWithProducts });
   } catch (err) {
     logger.error({ err }, "getOrder error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// POST /shop/orders/:id/pay/bangla-qr — Customer submits transaction ID after scanning QR
+router.post("/shop/orders/:id/pay/bangla-qr", authMiddleware, async (req: any, res): Promise<void> => {
+  try {
+    const orderId = parseInt(req.params.id);
+    const { transactionId, screenshotUrl } = req.body;
+
+    if (!transactionId || !String(transactionId).trim()) {
+      res.status(400).json({ error: "Transaction ID is required" });
+      return;
+    }
+
+    // Verify the order belongs to this user and is in a payable state.
+    const [order] = await db.select().from(shopOrdersTable)
+      .where(and(eq(shopOrdersTable.id, orderId), eq(shopOrdersTable.userId, req.userId)));
+    if (!order) { res.status(404).json({ error: "Order not found" }); return; }
+    if (order.paymentStatus === "paid") {
+      res.status(400).json({ error: "Order already paid" });
+      return;
+    }
+
+    const [updated] = await db.update(shopOrdersTable)
+      .set({
+        paymentMethod: "bangla_qr",
+        paymentStatus: "pending_verification",
+        qrTransactionId: String(transactionId).trim(),
+        qrScreenshotUrl: screenshotUrl || null,
+      })
+      .where(eq(shopOrdersTable.id, orderId))
+      .returning();
+
+    res.json(updated);
+  } catch (err) {
+    logger.error({ err }, "payBanglaQr error");
     res.status(500).json({ error: "Server error" });
   }
 });

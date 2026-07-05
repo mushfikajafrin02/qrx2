@@ -33,8 +33,11 @@ export const shopOrdersTable = pgTable("shop_orders", {
   userId: integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
   status: text("status").notNull().default("pending"),
   paymentStatus: text("payment_status").notNull().default("unpaid"), // "unpaid" | "paid" | "cod"
-  paymentMethod: text("payment_method"), // "sslcommerz" | "cod" | null (not yet chosen)
+  paymentMethod: text("payment_method"), // "sslcommerz" | "cod" | "bangla_qr" | null
   totalAmount: numeric("total_amount", { precision: 10, scale: 2 }).notNull(),
+  // Bangla QR payment confirmation fields
+  qrTransactionId: text("qr_transaction_id"),  // transaction ID provided by the customer after scanning
+  qrScreenshotUrl: text("qr_screenshot_url"),  // optional screenshot upload (object storage path)
   shippingName: text("shipping_name"),
   shippingPhone: text("shipping_phone"),
   shippingAddress: text("shipping_address"),

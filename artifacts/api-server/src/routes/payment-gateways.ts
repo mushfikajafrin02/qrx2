@@ -7,9 +7,7 @@ const router: IRouter = Router();
 
 /**
  * Seed all gateway rows once at startup so the admin UI always has a full,
- * stable set of rows to render/edit. Config-only — no live API calls are made
- * from this router; it exists so gateways can be wired up later for doctor
- * subscription, shop order, and banner/ad payment flows.
+ * stable set of rows to render/edit.
  */
 async function seedGateways() {
   await db
@@ -35,17 +33,44 @@ function serialize(g: typeof paymentGatewaysTable.$inferSelect) {
     failedUrl: g.failedUrl ?? null,
     callbackUrl: g.callbackUrl ?? null,
     secretConfigured: !!g.secretKey,
+    // Bangla QR fields
+    qrImageUrl: g.qrImageUrl ?? null,
+    merchantName: g.merchantName ?? null,
+    paymentInstructions: g.paymentInstructions ?? null,
+    successMessage: g.successMessage ?? null,
+    failureMessage: g.failureMessage ?? null,
     updatedAt: g.updatedAt.toISOString(),
   };
 }
 
-// Public, secret-free endpoint so patient/doctor UIs can conditionally show "Pay Online" buttons.
+// Public: status map (enabled/disabled per gateway). Used by checkout UIs.
 router.get("/payment-gateways/status", async (req, res): Promise<void> => {
   await seedGateways();
   const rows = await db.select().from(paymentGatewaysTable);
   const status: Record<string, boolean> = {};
   for (const row of rows) status[row.gateway] = row.enabled;
   res.json(status);
+});
+
+// Public: Bangla QR config needed by the checkout screen (no secrets exposed).
+router.get("/payment-gateways/bangla-qr/config", async (req, res): Promise<void> => {
+  await seedGateways();
+  const [row] = await db
+    .select()
+    .from(paymentGatewaysTable)
+    .where(eq(paymentGatewaysTable.gateway, "bangla_qr"));
+  if (!row || !row.enabled) {
+    res.status(404).json({ error: "Bangla QR not enabled" });
+    return;
+  }
+  res.json({
+    enabled: row.enabled,
+    merchantName: row.merchantName ?? null,
+    qrImageUrl: row.qrImageUrl ?? null,
+    paymentInstructions: row.paymentInstructions ?? null,
+    successMessage: row.successMessage ?? null,
+    failureMessage: row.failureMessage ?? null,
+  });
 });
 
 router.get("/admin/payment-gateways", async (req, res): Promise<void> => {
@@ -77,6 +102,12 @@ router.put("/admin/payment-gateways/:gateway", async (req, res): Promise<void> =
   if (b.successUrl !== undefined) updates.successUrl = b.successUrl || null;
   if (b.failedUrl !== undefined) updates.failedUrl = b.failedUrl || null;
   if (b.callbackUrl !== undefined) updates.callbackUrl = b.callbackUrl || null;
+  // Bangla QR-specific fields
+  if (b.qrImageUrl !== undefined) updates.qrImageUrl = b.qrImageUrl || null;
+  if (b.merchantName !== undefined) updates.merchantName = b.merchantName || null;
+  if (b.paymentInstructions !== undefined) updates.paymentInstructions = b.paymentInstructions || null;
+  if (b.successMessage !== undefined) updates.successMessage = b.successMessage || null;
+  if (b.failureMessage !== undefined) updates.failureMessage = b.failureMessage || null;
 
   if (Object.keys(updates).length === 0) {
     res.status(400).json({ error: "No valid fields to update" });

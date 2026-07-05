@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { Readable } from "stream";
 import { eq, or, and } from "drizzle-orm";
-import { db, usersTable, doctorsTable, chatMessagesTable, chatConversationsTable, appointmentsTable, appSettingsTable, blogPostsTable } from "@workspace/db";
+import { db, usersTable, doctorsTable, chatMessagesTable, chatConversationsTable, appointmentsTable, appSettingsTable, blogPostsTable, paymentGatewaysTable } from "@workspace/db";
 import {
   RequestUploadUrlBody,
   RequestUploadUrlResponse,
@@ -43,6 +43,10 @@ async function canReadObject(objectPath: string, doctorId: number | null): Promi
   const [heroOwner] = await db.select({ id: appSettingsTable.id }).from(appSettingsTable)
     .where(eq(appSettingsTable.heroImageUrl, objectPath)).limit(1);
   if (heroOwner) return true;
+  // Bangla QR code image is public (shown to all customers at checkout).
+  const [qrOwner] = await db.select({ id: paymentGatewaysTable.id }).from(paymentGatewaysTable)
+    .where(eq(paymentGatewaysTable.qrImageUrl, objectPath)).limit(1);
+  if (qrOwner) return true;
   // Blog cover images are public (shown on the public /blog pages).
   const [blogCover] = await db.select({ id: blogPostsTable.id }).from(blogPostsTable)
     .where(eq(blogPostsTable.coverImageUrl, objectPath)).limit(1);

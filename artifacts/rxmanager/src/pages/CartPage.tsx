@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { useGetMyCart, useRemoveFromCart, useUpdateCartItem, usePlaceOrder, useGetPaymentGatewaysStatus, usePayShopOrderSslcommerz } from "@workspace/api-client-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
@@ -8,7 +8,11 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { ShoppingCart, Trash2, Plus, Minus, Package, ArrowLeft, CheckCircle2, Truck, MapPin, CreditCard, Banknote, Loader2, Wifi } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  ShoppingCart, Trash2, Plus, Minus, Package, ArrowLeft, CheckCircle2,
+  Truck, MapPin, CreditCard, Banknote, Loader2, Wifi, QrCode, Copy, Upload, X,
+} from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
@@ -25,6 +29,21 @@ interface SavedAddress {
   isDefault: boolean;
 }
 
+interface BanglaQrConfig {
+  enabled: boolean;
+  merchantName: string | null;
+  qrImageUrl: string | null;
+  paymentInstructions: string | null;
+  successMessage: string | null;
+  failureMessage: string | null;
+}
+
+function storageUrl(path?: string | null): string | undefined {
+  if (!path) return undefined;
+  if (path.startsWith("/objects/")) return `/api/storage${path}`;
+  return path;
+}
+
 export default function CartPage() {
   const { user, token } = useAuth();
   const [, setLocation] = useLocation();
@@ -32,12 +51,20 @@ export default function CartPage() {
   const qc = useQueryClient();
   const [checkoutMode, setCheckoutMode] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<"cod" | "online">("cod");
+  const [paymentMethod, setPaymentMethod] = useState<"cod" | "online" | "bangla_qr">("cod");
   const [redirectingToGateway, setRedirectingToGateway] = useState(false);
   const [shippingForm, setShippingForm] = useState({ shippingName: "", shippingPhone: "", shippingAddress: "", shippingCity: "", notes: "" });
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<number | "new" | null>(null);
   const apiBase = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+  // Bangla QR state
+  const [banglaQrConfig, setBanglaQrConfig] = useState<BanglaQrConfig | null>(null);
+  const [qrOrderId, setQrOrderId] = useState<number | null>(null);
+  const [qrOrderAmount, setQrOrderAmount] = useState<string>("0"); // preserved after cart clears
+  const [qrTransactionId, setQrTransactionId] = useState("");
+  const [qrConfirming, setQrConfirming] = useState(false);
+  const [qrDone, setQrDone] = useState(false);
 
   const { data: cartItems = [], isLoading } = useGetMyCart({ query: { queryKey: ["cart"], enabled: !!user } });
   const { data: gatewayStatus } = useGetPaymentGatewaysStatus();
@@ -46,6 +73,16 @@ export default function CartPage() {
   const placeOrder = usePlaceOrder();
   const payWithSslcommerz = usePayShopOrderSslcommerz();
   const onlinePayAvailable = !!gatewayStatus?.sslcommerz;
+  const banglaQrAvailable = !!gatewayStatus?.bangla_qr;
+
+  // Fetch Bangla QR config when available
+  useEffect(() => {
+    if (!banglaQrAvailable) return;
+    fetch(`${apiBase}/api/payment-gateways/bangla-qr/config`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => data && setBanglaQrConfig(data))
+      .catch(() => {});
+  }, [banglaQrAvailable, apiBase]);
 
   useEffect(() => {
     if (!token || user?.role !== "patient") return;
@@ -103,6 +140,30 @@ export default function CartPage() {
     );
   }
 
+  // ── QR transaction confirmed successfully
+  if (qrDone) {
+    const successMsg = banglaQrConfig?.successMessage || "আপনার পেমেন্ট তথ্য পাওয়া গেছে। যাচাই হলে আপনাকে জানানো হবে।";
+    return (
+      <PublicLayout>
+        <div className="container mx-auto px-4 py-20 text-center max-w-md">
+          <div className="h-20 w-20 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mx-auto mb-6">
+            <CheckCircle2 className="h-10 w-10 text-green-600" />
+          </div>
+          <h2 className="text-2xl font-bold mb-2">Payment Submitted!</h2>
+          <p className="text-muted-foreground mb-2">{successMsg}</p>
+          {qrTransactionId && (
+            <p className="text-sm text-muted-foreground mb-6">Transaction ID: <span className="font-mono font-medium text-foreground">{qrTransactionId}</span></p>
+          )}
+          <div className="flex gap-3 justify-center">
+            <Button onClick={() => setLocation("/shop/orders")}>View My Orders</Button>
+            <Button variant="outline" onClick={() => setLocation("/shop")}>Continue Shopping</Button>
+          </div>
+        </div>
+      </PublicLayout>
+    );
+  }
+
+  // ── Standard COD order placed
   if (orderPlaced) {
     return (
       <PublicLayout>
@@ -121,7 +182,138 @@ export default function CartPage() {
     );
   }
 
-  const total = cartItems.reduce((sum, item) => sum + parseFloat(item.product?.price ?? "0") * item.quantity, 0);
+  // ── Bangla QR Payment screen (after order placed, before customer confirms)
+  // Compute total before any early returns so QR screen can reference it
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const cartItemsTotal = cartItems.reduce((sum: number, item: any) => sum + parseFloat(item.product?.price ?? "0") * item.quantity, 0);
+
+  if (qrOrderId !== null) {
+    const qrUrl = storageUrl(banglaQrConfig?.qrImageUrl);
+    const instructions = banglaQrConfig?.paymentInstructions || "নিচের QR কোডটি স্ক্যান করুন এবং পেমেন্ট করুন। পেমেন্টের পর Transaction ID লিখুন।";
+    const amount = parseFloat(qrOrderAmount).toFixed(0);
+    const orderRef = `ORD-${String(qrOrderId).padStart(6, "0")}`;
+
+    const handleQrConfirm = async () => {
+      if (!qrTransactionId.trim()) {
+        toast({ title: "Transaction ID is required", variant: "destructive" }); return;
+      }
+      setQrConfirming(true);
+      try {
+        const res = await fetch(`${apiBase}/api/shop/orders/${qrOrderId}/pay/bangla-qr`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify({ transactionId: qrTransactionId.trim() }),
+        });
+        if (!res.ok) throw new Error("Failed");
+        setQrDone(true);
+      } catch {
+        toast({ title: "Failed to confirm payment. Please try again.", variant: "destructive" });
+      } finally {
+        setQrConfirming(false);
+      }
+    };
+
+    return (
+      <PublicLayout>
+        <div className="container mx-auto px-4 py-8 max-w-lg">
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-1.5 rounded-full text-sm font-medium mb-3">
+              <QrCode className="h-4 w-4" /> Bangla QR Payment
+            </div>
+            <h1 className="text-2xl font-bold">Scan to Pay</h1>
+            {banglaQrConfig?.merchantName && (
+              <p className="text-muted-foreground mt-1">{banglaQrConfig.merchantName}</p>
+            )}
+          </div>
+
+          {/* QR Code Image */}
+          <Card className="mb-4">
+            <CardContent className="pt-6 pb-4 flex flex-col items-center gap-3">
+              {qrUrl ? (
+                <img
+                  src={qrUrl}
+                  alt="Bangla QR Code"
+                  className="w-full max-w-[280px] sm:max-w-[320px] md:max-w-[360px] h-auto object-contain rounded-xl border-2 border-border bg-white p-3"
+                />
+              ) : (
+                <div className="w-64 h-64 border-2 border-dashed border-border rounded-xl flex items-center justify-center text-muted-foreground">
+                  <QrCode className="h-20 w-20 opacity-20" />
+                </div>
+              )}
+
+              {/* Order details under QR */}
+              <div className="w-full max-w-[360px] rounded-lg bg-muted/50 p-3 space-y-1.5 text-sm">
+                {banglaQrConfig?.merchantName && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Merchant</span>
+                    <span className="font-medium">{banglaQrConfig.merchantName}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Amount</span>
+                  <span className="font-bold text-primary text-base">৳{amount}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground">Order Ref</span>
+                  <span className="font-mono font-medium flex items-center gap-1">
+                    {orderRef}
+                    <button
+                      type="button"
+                      onClick={() => { navigator.clipboard.writeText(orderRef); toast({ title: "Copied!" }); }}
+                      className="text-muted-foreground hover:text-foreground ml-0.5"
+                    >
+                      <Copy className="h-3 w-3" />
+                    </button>
+                  </span>
+                </div>
+              </div>
+
+              {/* Instructions */}
+              <p className="text-sm text-center text-muted-foreground max-w-[360px] leading-relaxed">
+                {instructions}
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Transaction ID confirmation */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Confirm Your Payment</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-1.5">
+                <Label>Transaction ID <span className="text-destructive">*</span></Label>
+                <Input
+                  placeholder="Enter your transaction ID"
+                  value={qrTransactionId}
+                  onChange={e => setQrTransactionId(e.target.value)}
+                  className="font-mono"
+                />
+                <p className="text-xs text-muted-foreground">
+                  পেমেন্টের পর আপনার ব্যাংকিং অ্যাপ থেকে Transaction ID সংগ্রহ করুন
+                </p>
+              </div>
+
+              <Button
+                className="w-full gap-2"
+                onClick={handleQrConfirm}
+                disabled={qrConfirming || !qrTransactionId.trim()}
+              >
+                {qrConfirming ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                {qrConfirming ? "Confirming…" : "Confirm Payment"}
+              </Button>
+
+              <p className="text-xs text-center text-muted-foreground">
+                পেমেন্ট করার পর Transaction ID দিয়ে কনফার্ম করুন। আমরা যাচাই করে আপনার অর্ডার প্রসেস করব।
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </PublicLayout>
+    );
+  }
+
+  const total = cartItemsTotal;
 
   const handleQuantity = async (id: number, q: number) => {
     if (q < 1) return;
@@ -144,11 +336,12 @@ export default function CartPage() {
     try {
       const order = await placeOrder.mutateAsync({ data: shippingForm });
       qc.invalidateQueries({ queryKey: ["cart"] });
+      const orderId = (order as { id: number }).id;
 
       if (paymentMethod === "online") {
         setRedirectingToGateway(true);
         try {
-          const payRes = await payWithSslcommerz.mutateAsync({ id: (order as { id: number }).id });
+          const payRes = await payWithSslcommerz.mutateAsync({ id: orderId });
           if ((payRes as { url?: string }).url) {
             window.location.href = (payRes as { url: string }).url;
             return;
@@ -159,6 +352,11 @@ export default function CartPage() {
           setRedirectingToGateway(false);
           setOrderPlaced(true);
         }
+      } else if (paymentMethod === "bangla_qr") {
+        // Store amount from order (cart will be cleared), then show QR screen
+        const orderAmount = (order as { totalAmount?: string; id: number }).totalAmount ?? total.toFixed(2);
+        setQrOrderAmount(orderAmount);
+        setQrOrderId(orderId);
       } else {
         setOrderPlaced(true);
       }
@@ -191,7 +389,8 @@ export default function CartPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Cart Items */}
             <div className="lg:col-span-2 space-y-3">
-              {cartItems.map(item => (
+              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+              {(cartItems as any[]).map((item: any) => (
                 <Card key={item.id}>
                   <CardContent className="p-4 flex items-center gap-4">
                     <div className="h-16 w-16 rounded-lg bg-muted flex items-center justify-center shrink-0 overflow-hidden">
@@ -235,7 +434,8 @@ export default function CartPage() {
                   <CardTitle className="text-base">Order Summary</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  {cartItems.map(item => (
+                  {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                  {(cartItems as any[]).map((item: any) => (
                     <div key={item.id} className="flex justify-between text-sm">
                       <span className="text-muted-foreground truncate max-w-[140px]">{item.product?.name} × {item.quantity}</span>
                       <span className="font-medium">৳{(parseFloat(item.product?.price ?? "0") * item.quantity).toFixed(0)}</span>
@@ -316,6 +516,7 @@ export default function CartPage() {
                       <div className="pt-1">
                         <Label className="text-xs mb-2 block">Payment Method</Label>
                         <div className="grid grid-cols-1 gap-2">
+                          {/* Cash on Delivery */}
                           <button
                             type="button"
                             onClick={() => setPaymentMethod("cod")}
@@ -328,6 +529,26 @@ export default function CartPage() {
                             </div>
                             {paymentMethod === "cod" && <div className="ml-auto h-2 w-2 rounded-full bg-primary" />}
                           </button>
+
+                          {/* Bangla QR Payment */}
+                          {banglaQrAvailable && (
+                            <button
+                              type="button"
+                              onClick={() => setPaymentMethod("bangla_qr")}
+                              className={`flex items-center gap-3 p-3 rounded-lg border text-sm font-medium transition-colors ${paymentMethod === "bangla_qr" ? "border-primary bg-primary/5 text-primary" : "border-border hover:bg-muted/50"}`}
+                            >
+                              <QrCode className="h-4 w-4 shrink-0" />
+                              <div className="text-left">
+                                <div>Bangla QR Payment</div>
+                                <div className="text-xs font-normal text-muted-foreground">
+                                  Scan QR with any Bangla QR-supported banking app
+                                </div>
+                              </div>
+                              {paymentMethod === "bangla_qr" && <div className="ml-auto h-2 w-2 rounded-full bg-primary" />}
+                            </button>
+                          )}
+
+                          {/* Online (SSLCommerz) */}
                           {onlinePayAvailable && (
                             <button
                               type="button"
@@ -355,6 +576,11 @@ export default function CartPage() {
                           <>
                             <CreditCard className="h-4 w-4" />
                             Pay Online • ৳{total.toFixed(0)}
+                          </>
+                        ) : paymentMethod === "bangla_qr" ? (
+                          <>
+                            <QrCode className="h-4 w-4" />
+                            Place Order & Show QR • ৳{total.toFixed(0)}
                           </>
                         ) : (
                           <>

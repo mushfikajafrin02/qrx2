@@ -18,7 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 const ENTITY_TYPES = [
   { value: "patients", label: "Patients", hint: "Columns: patientName, patientPhone, patientAge, patientGender (dedup by phone)" },
   { value: "appointments", label: "Appointments", hint: "Columns: patientName, patientPhone, appointmentDate, status" },
-  { value: "medicines", label: "Medicines", hint: "Columns: brandName, genericName, strength, dosageForm, manufacturer — added to the shared catalog used by all doctors" },
+  { value: "medicines", label: "Medicines", hint: "Columns: brandName (or 'name' / 'brand'), genericName, strength, dosageForm, manufacturer. Column headers with spaces also work, e.g. 'Brand Name', 'Generic Name', 'Dosage Form'. Rows already in the catalog are skipped." },
 ];
 
 function statusVariant(status: string): "default" | "secondary" | "destructive" {

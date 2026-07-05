@@ -17,9 +17,29 @@ function canImport(actor: Actor): boolean {
   return false;
 }
 
+/** Collapse spaces, dashes, underscores and lowercase — e.g. "Brand Name" → "brandname" */
+function normalizeKey(s: string): string {
+  return s.toLowerCase().replace(/[\s\-_]+/g, "");
+}
+
+/**
+ * Flexible column lookup across a parsed spreadsheet row.
+ * Tries, in order: exact key, lowercase, UPPERCASE, and finally a normalized
+ * comparison that strips spaces/dashes/underscores so "Brand Name",
+ * "brand_name", "brandName" and "BRAND NAME" all resolve to the same value.
+ */
 function str(row: Record<string, unknown>, ...keys: string[]): string | null {
+  // Build a normalized → value lookup once per row call (cheap for small rows).
+  const normMap = new Map<string, unknown>();
+  for (const k of Object.keys(row)) {
+    normMap.set(normalizeKey(k), row[k]);
+  }
   for (const k of keys) {
-    const v = row[k] ?? row[k.toLowerCase()] ?? row[k.toUpperCase()];
+    const v =
+      row[k] ??
+      row[k.toLowerCase()] ??
+      row[k.toUpperCase()] ??
+      normMap.get(normalizeKey(k));
     if (v !== undefined && v !== null && String(v).trim() !== "") return String(v).trim();
   }
   return null;

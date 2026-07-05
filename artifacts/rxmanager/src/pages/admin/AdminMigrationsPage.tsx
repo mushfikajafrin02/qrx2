@@ -14,7 +14,7 @@ import { parseSpreadsheet } from "@/lib/export";
 import { useToast } from "@/hooks/use-toast";
 
 const ENTITY_TYPES = [
-  { value: "medicines", label: "Medicines", hint: "Columns: name, genericName, strength, dosageForm, manufacturer, price" },
+  { value: "medicines", label: "Medicines", hint: "Columns: brandName (or 'name' / 'brand'), genericName, strength, dosageForm, manufacturer. Column headers with spaces are also accepted, e.g. 'Brand Name', 'Generic Name', 'Dosage Form'." },
   { value: "appointments", label: "Appointments", hint: "Columns: patientName, patientPhone, doctorId, appointmentDate, status" },
   { value: "patients", label: "Patients", hint: "Columns: patientName, patientPhone, doctorId, patientAge, patientGender (dedup by phone+doctor)" },
 ];
